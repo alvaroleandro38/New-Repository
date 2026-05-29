@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meu IPTV Profissional</title>
+    
+    <!-- Script do Reprodutor HLS para Computador -->
+    <script src="https://jsdelivr.net"></script>
+    
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #141414;
+            color: white;
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .input-box {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+        }
+        input {
+            flex: 1;
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px solid #333;
+            background-color: #222;
+            color: white;
+            font-size: 16px;
+        }
+        button {
+            padding: 12px 25px;
+            background-color: #E50914;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        video {
+            width: 100%;
+            background: #000;
+            border-radius: 8px;
+            margin-bottom: 25px;
+            aspect-ratio: 16/9;
+        }
+        .lista-canais {
+            max-height: 350px;
+            overflow-y: auto;
+            background: #222;
+            border-radius: 8px;
+            text-align: left;
+            border: 1px solid #333;
+        }
+        .canal-item {
+            padding: 14px;
+            border-bottom: 1px solid #333;
+            cursor: pointer;
+        }
+        .canal-item:hover {
+            background: #333;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>📺 Reprodutor IPTV Computador</h2>
+        
+        <div class="input-box">
+            <input type="text" id="url-m3u" placeholder="Cole o link da sua lista M3U aqui...">
+            <button onclick="carregarLista()">Carregar Lista</button>
+        </div>
+
+        <!-- Vídeo Nativo Avançado -->
+        <video id="meu-video" controls autoplay></video>
+
+        <h3>📋 Lista de Canais:</h3>
+        <div class="lista-canais" id="lista">
+            <p style="text-align:center; color:#888; padding: 20px;">Nenhuma lista carregada ainda.</p>
+        </div>
+    </div>
+
+    <script>
+        function carregarLista() {
+            var url = document.getElementById('url-m3u').value;
+            var listaDiv = document.getElementById('lista');
+            
+            if(!url) {
+                alert('Por favor, insira o link da lista!');
+                return;
+            }
+
+            listaDiv.innerHTML = "<p style='text-align:center; padding: 20px;'>Carregando canais...</p>";
+
+            // Faz a leitura direta da lista sem intermediários
+            fetch(url)
+                .then(response => response.text())
+                .then(data => {
+                    listaDiv.innerHTML = "";
+                    var linhas = data.split('\n');
+                    var nomeCanal = "";
+                    var totalCanais = 0;
+
+                    for (var i = 0; i < linhas.length; i++) {
+                        var linha = linhas[i].trim();
+
+                        if (linha.startsWith('#EXTINF:')) {
+                            var partes = lineSplit(linha);
+                            nomeCanal = partes;
+                        } 
+                        else if (linha.startsWith('http')) {
+                            totalCanais++;
+                            if (totalCanais > 300) break; // Limita em 300 canais para o navegador não travar
+                            
+                            criarBotaoCanal(nomeCanal || "Canal " + totalCanais, linha);
+                        }
+                    }
+                })
+                .catch(error => {
+                    listaDiv.innerHTML = "<p style='text-align:center; color:red; padding: 20px;'>Erro de conexão. A sua lista precisa permitir o acesso pelo navegador (CORS) ou o link está quebrado.</p>";
+                });
+        }
+
+        // Função auxiliar para pegar o nome correto do canal na lista
+        function lineSplit(lib) {
+            var n = lib.split(',');
+            return n[n.length - 1];
+        }
+
+        function criarBotaoCanal(nome, link) {
+            var listaDiv = document.getElementById('lista');
+            var item = document.createElement('div');
+            item.className = 'canal-item';
+            item.innerText = nome;
+            
+            item.onclick = function() {
+                var video = document.getElementById('meu-video');
+                
+                // Configuração especial do Hls.js para rodar no computador
+                if (Hls.isSupported()) {
+                    var hls = new Hls();
+                    hls.loadSource(link);
+                    hls.attachMedia(video);
+                    hls.on(Hls.Events.MANIFEST_PARSED, function() {
+                        video.play();
+                    });
+                }
+                // Configuração secundária caso seja um dispositivo Apple (Mac/iPhone)
+                else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                    video.src = link;
+                    video.play();
+                }
+                
+                window.scrollTo({top: 0, behavior: 'smooth'}); 
+            };
+            
+            listaDiv.appendChild(item);
+        }
+    </script>
+</body>
+</html>
